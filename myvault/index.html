@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com; img-src 'self' blob: data:; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f2d3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="マイ保管庫">
+<title>マイ保管庫 MyVault</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon192.png">
+<link rel="apple-touch-icon" href="icons/icon192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a href="#/" class="brand" aria-label="ホーム"><span class="tab"></span>マイ保管庫</a>
+  <span id="who" class="who"></span>
+  <button id="btnLock" class="ghost" hidden>ロック</button>
+</header>
+
+<!-- ロック画面 -->
+<section id="lock" class="lock">
+  <div class="lockbox">
+    <div class="logo"><span class="tab"></span></div>
+    <h1>マイ保管庫 <small>MyVault</small></h1>
+    <p>Google Drive に写真・クリップ・日経記事を保存します。</p>
+    <button id="btnLogin" class="primary big">Google でログイン</button>
+    <p id="lockMsg" class="note"></p>
+  </div>
+</section>
+
+<main id="main" hidden>
+  <!-- ホーム -->
+  <section data-page="home">
+    <div class="cards">
+      <a class="card" href="#/media"><b>① 写真・動画</b><span>撮影日時でリネームして保存</span></a>
+      <a class="card" href="#/clip"><b>② クリップ</b><span>URL・メモを保存先を選んで保存</span></a>
+      <a class="card" href="#/clip?nikkei=1"><b>③ 日経</b><span>日経新聞_日付 で自動振り分け</span></a>
+      <a class="card" href="#/browse"><b>閲覧</b><span>保存したものを見る</span></a>
+      <a class="card" href="#/evernote"><b>Evernote（過去）</b><span>Evernoteを開く・移行済みノート</span></a>
+    </div>
+    <h2>最近保存したもの</h2>
+    <ul id="recent" class="list"></ul>
+    <p class="foot"><a href="#/settings">設定・共有メニューの使い方</a></p>
+  </section>
+
+  <!-- ① 写真・動画 -->
+  <section data-page="media">
+    <h1>① 写真・動画</h1>
+    <label class="drop" id="drop">
+      <input id="mediaInput" type="file" accept="image/*,video/*" multiple>
+      <span>タップして選ぶ ／ ここにドロップ</span>
+    </label>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="mediaCamera"> カメラで撮影する</label>
+    </div>
+    <table class="tbl" id="mediaTbl" hidden>
+      <thead><tr><th>元の名前</th><th>新しい名前</th><th>状態</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note" id="mediaNote"></p>
+    <div class="actions">
+      <button id="mediaUpload" class="primary" disabled>Drive に保存</button>
+      <button id="mediaClear" class="ghost">クリア</button>
+    </div>
+    <p class="note">保存先: マイ保管庫_MyVault / 01_写真動画_Media / 年 / 年-月。撮影日時が読めないものは更新日時を使い、名前に「_日時推定」を付けます。</p>
+  </section>
+
+  <!-- ②③ クリップ -->
+  <section data-page="clip">
+    <h1 id="clipTitle">② クリップ</h1>
+    <form id="clipForm" autocomplete="off">
+      <label>URL<input id="cUrl" type="url" inputmode="url" placeholder="https://"></label>
+      <label>タイトル<input id="cTitle" type="text"></label>
+      <label>本文の抜粋・共有されたテキスト<textarea id="cText" rows="4"></textarea></label>
+      <label>メモ<textarea id="cMemo" rows="3"></textarea></label>
+      <label>画像・PDF（スクリーンショットなど）<input id="cFiles" type="file" accept="image/*,application/pdf" multiple></label>
+      <ul id="cFileList" class="chips"></ul>
+      <div class="dest">
+        <label class="chk"><input type="checkbox" id="cNikkei"> 日経新聞として保存（03_日経_Nikkei）</label>
+        <label id="cFolderWrap">保存先フォルダ
+          <span class="inline"><select id="cFolder"></select><button type="button" id="cNewFolder" class="ghost">＋新規</button></span>
+        </label>
+      </div>
+      <p class="note" id="cName"></p>
+      <div class="actions">
+        <button class="primary" id="cSave" type="submit">保存</button>
+        <a class="ghost btn" href="#/">キャンセル</a>
+      </div>
+    </form>
+  </section>
+
+  <!-- 閲覧 -->
+  <section data-page="browse">
+    <nav id="crumbs" class="crumbs"></nav>
+    <div class="browse">
+      <ul id="blist" class="list"></ul>
+      <article id="viewer" class="viewer" hidden></article>
+    </div>
+  </section>
+
+  <!-- Evernote（過去） -->
+  <section data-page="evernote">
+    <h1>Evernote（過去）</h1>
+    <div class="actions">
+      <a class="primary btn" id="enOpen" href="https://www.evernote.com/client/web" target="_blank" rel="noopener noreferrer">Evernote を開く（Web）</a>
+    </div>
+    <p class="note">無料プランでは同時に使える端末が1台です。スマホにEvernoteアプリがあれば、アプリから開くほうが手早く見られます。</p>
+    <h2>移行済みノート</h2>
+    <form id="enSearch" class="inline" autocomplete="off">
+      <input id="enQ" type="search" placeholder="移行済みノートを全文検索">
+      <button class="ghost" type="submit">検索</button>
+    </form>
+    <ul id="enList" class="list"></ul>
+    <p class="note" id="enNote"></p>
+  </section>
+
+  <!-- 設定 -->
+  <section data-page="settings">
+    <h1>設定</h1>
+    <h2>自動ロック</h2>
+    <label>操作しない時間が続いたらロック（分）<input id="sIdle" type="number" min="1" max="120"></label>
+    <h2>Drive の権限</h2>
+    <p class="note">いまは「アプリが作ったファイルだけ」を扱います（最小権限）。広げる場合はGCPの設定も必要になるため、変更前にご相談ください。</p>
+    <label><select id="sScope">
+      <option value="file">A: アプリが作ったファイルだけ（推奨）</option>
+      <option value="readonly">B: 全体を読み取り＋自作のみ書き込み</option>
+      <option value="full">C: Drive 全体</option>
+    </select></label>
+    <h2>共有メニューから保存する</h2>
+    <h3>Android</h3>
+    <p>このアプリをホーム画面にインストールすると、共有メニューに「マイ保管庫」が表示されます。日経アプリ・Chrome・Googleフォトから共有できます。</p>
+    <h3>iPhone / iPad（ショートカット）</h3>
+    <ol>
+      <li>ショートカット App で「＋」→ 名前を「マイ保管庫に保存」にする</li>
+      <li>ⓘ で「共有シートに表示」をオン。受け取る種類は「URL」「テキスト」</li>
+      <li>アクション「URLエンコード」（入力: ショートカットの入力）</li>
+      <li>アクション「テキスト」に次を入力し、末尾に「URLエンコードされたテキスト」を挿入<br><code id="iosUrl"></code> <button class="ghost small" data-copy="iosUrl">コピー</button></li>
+      <li>アクション「URLを開く」</li>
+    </ol>
+    <p class="note">日経アプリの共有でも使えます（URLが含まれていれば自動で日経として扱います）。初回だけ Safari でログインが必要です。</p>
+    <h3>PC（Chrome / Edge のブックマークレット）</h3>
+    <p>下のコードを新しいブックマークの「URL」に貼り付けます。見ているページで押すと、選択中の文字ごと保存画面が開きます。</p>
+    <textarea id="bmk" rows="3" readonly></textarea> <button class="ghost small" data-copy="bmk">コピー</button>
+    <h2>このアプリについて</h2>
+    <p class="note" id="about"></p>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="media-date.js"></script>
+<script src="app.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body>
+</html>
