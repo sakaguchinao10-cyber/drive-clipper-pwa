@@ -116,7 +116,9 @@
     return null;
   }
 
-  async function captureStamp(file) {
+  // opts.trustFileTime: iPhone/iPad では Safari が写真を変換して撮影情報(EXIF)を削るが、
+  // ファイルの日時には撮影日時が残る（実機で確認済み）。そのため撮影日時として扱う。
+  async function captureStamp(file, opts = {}) {
     const type = (file.type || '').toLowerCase();
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     try {
@@ -128,7 +130,12 @@
         if (st) return { stamp: st, source: 'exif', estimated: false };
       }
     } catch (e) { /* 読めない場合は更新日時へ */ }
-    return { stamp: stampFromDate(new Date(file.lastModified || Date.now())), source: 'file', estimated: true };
+    const lm = file.lastModified || 0;
+    // 選んだ瞬間の時刻が入っている（＝本当の日時が無い）場合は推定扱いのまま
+    if (opts.trustFileTime && lm && Date.now() - lm > 2 * 60 * 1000) {
+      return { stamp: stampFromDate(new Date(lm)), source: 'file-ios', estimated: false };
+    }
+    return { stamp: stampFromDate(new Date(lm || Date.now())), source: 'file', estimated: true };
   }
 
   function normalizeExt(file) {

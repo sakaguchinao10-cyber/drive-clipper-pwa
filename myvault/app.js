@@ -3,7 +3,7 @@
 'use strict';
 
 const CFG = {
-  VERSION: '1.1.0',
+  VERSION: '1.1.1',
   CLIENT_ID: '548818324610-44ncv651psd7j0i7epflh4avouve56dk.apps.googleusercontent.com',
   SCOPES: {
     file: 'https://www.googleapis.com/auth/drive.file',
@@ -47,6 +47,7 @@ function isoLocal(d = new Date()) {
 function safeName(s, max = 60) {
   return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 }
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function appBase() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 
 // ===================== 認証（トークンはメモリ内のみ） =====================
@@ -234,8 +235,8 @@ async function onLogin() {
   else toast('ログインしました。続きの操作をどうぞ');
 }
 function handleErr(e) {
-  console.error(e);
   if (e instanceof NeedLogin) { showLock(e.message + '。ログインすると入力内容はそのまま続けられます'); return; }
+  console.error(e);
   toast(e.message || String(e), true);
 }
 
@@ -287,7 +288,7 @@ const Media = {
   async add(fileList) {
     const files = Array.from(fileList || []).filter(f => /^(image|video)\//.test(f.type) || /\.(heic|heif|jpe?g|png|gif|webp|mov|mp4|m4v|3gp)$/i.test(f.name));
     for (const file of files) {
-      const st = await MediaDate.captureStamp(file);
+      const st = await MediaDate.captureStamp(file, { trustFileTime: IS_IOS });
       const ext = MediaDate.normalizeExt(file);
       this.items.push({ file, stamp: st.stamp, source: st.source, estimated: st.estimated, name: `${st.stamp}${st.estimated ? '_日時推定' : ''}.${ext}`, status: 'wait' });
     }
@@ -317,7 +318,7 @@ const Media = {
           const cell = () => $('#ms' + i);
           const f = await Drive.upload(it.file, {
             name: it.final, parents: [folder],
-            description: `元のファイル名: ${it.file.name} / 日時の根拠: ${{ exif: 'EXIF', quicktime: '動画メタデータ', mvhd: '動画メタデータ(UTC)', file: '更新日時（推定）' }[it.source]}`,
+            description: `元のファイル名: ${it.file.name} / 日時の根拠: ${{ exif: 'EXIF', quicktime: '動画メタデータ', mvhd: '動画メタデータ(UTC)', 'file-ios': 'ファイル日時（iPhone/iPad）', file: '更新日時（推定）' }[it.source]}`,
             appProperties: { app: 'MyVault', kind: 'media', original: it.file.name.slice(0, 100) },
           }, p => { it.pct = p; const c = cell(); if (c) c.textContent = Math.round(p * 100) + '%'; });
           it.status = 'up'; ok++;

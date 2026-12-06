@@ -1,6 +1,6 @@
 // マイ保管庫 Service Worker：アプリ本体のキャッシュ（ネットワーク優先）と Android 共有の受け取り
 // Drive のデータはキャッシュしない。
-const CACHE = 'mv-shell-v2';
+const CACHE = 'mv-shell-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'media-date.js', 'manifest.webmanifest',
   'vendor/marked.min.js', 'vendor/purify.min.js', 'icons/icon192.png', 'icons/icon512.png'];
 
