@@ -18,14 +18,17 @@ body{margin:0;font-family:"Noto Sans JP","Yu Gothic UI","Yu Gothic","Meiryo",san
 header{background:var(--blue);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{font-size:17px;margin:0;font-weight:700}
 header .en{font-size:12px;opacity:.8}
-header .sp{flex:1}
+.sp{flex:1}
 button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px;cursor:pointer}
 button.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+button.small{padding:3px 8px;font-size:12px}
+button.danger{color:#b42318;border-color:#f1c4bf}
 button:disabled{opacity:.5;cursor:not-allowed}
 header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
-main{display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+main{display:grid;grid-template-columns:380px 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
 @media(max-width:900px){main{grid-template-columns:1fr}}
 .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
+.card+.card{margin-top:12px}
 .card h2{font-size:14px;margin:0 0 10px;color:var(--blue)}
 .card h2 small{color:var(--sub);font-weight:400;margin-left:6px}
 #drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--sub);cursor:pointer}
@@ -33,6 +36,8 @@ main{display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px;max-widt
 label.f{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
 input[type=text],input[type=month],input[type=number],select,textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.slots label{font-size:11px;color:var(--sub)}
 .note{font-size:12px;color:var(--sub);margin-top:6px}
 .msg{font-size:12px;margin-top:8px}
 .msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
@@ -40,13 +45,24 @@ input[type=text],input[type=month],input[type=number],select,textarea{width:100%
 #viewer canvas{display:block;box-shadow:0 1px 4px rgba(0,0,0,.2);background:#fff}
 #overlay{position:absolute;cursor:move;outline:1px dashed rgba(0,112,192,.6);user-select:none;-webkit-user-drag:none}
 #stage{overflow:auto;text-align:center}
-#stampPrev{max-width:100%;border:1px solid var(--line);background:#fff}
-dialog{border:none;border-radius:10px;padding:0;width:min(760px,95vw)}
+#stampPrev{max-width:100%;border:1px solid var(--line);background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}
+dialog{border:none;border-radius:10px;padding:0;width:min(900px,96vw);max-height:92vh}
 dialog .in{padding:16px}
-dialog textarea{height:260px;font-family:Consolas,monospace;font-size:12px}
-.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none}
+.tabs button.on{border-bottom-color:var(--blue);color:var(--blue);font-weight:700}
+.pane{max-height:58vh;overflow:auto}
+.ed{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:#fafbfc}
+.ed .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ed .g .w2{grid-column:span 2}
+@media(max-width:700px){.ed .g{grid-template-columns:1fr 1fr}}
+.ed label{font-size:11px;color:var(--sub)}
+table.pj{width:100%;border-collapse:collapse}
+table.pj td{padding:3px}
+.seal{display:flex;align-items:center;gap:8px}
+.seal img{height:54px;width:54px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/10px 10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .hidden{display:none}
-#hankoPrev{height:48px;vertical-align:middle;margin-left:8px}
 </style>
 </head>
 <body>
@@ -63,7 +79,7 @@ dialog textarea{height:260px;font-family:Consolas,monospace;font-size:12px}
     <input type="file" id="file" accept=".pdf,.xlsx" class="hidden">
     <div id="fileInfo" class="msg"></div>
   </div>
-  <div class="card" style="margin-top:12px">
+  <div class="card">
     <h2>2. スタンプ内容の確認<small>Check stamp fields</small></h2>
     <label class="f">支払先 / Vendor</label>
     <select id="vendor"></select>
@@ -72,16 +88,17 @@ dialog textarea{height:260px;font-family:Consolas,monospace;font-size:12px}
       <div><label class="f">支払日 / Pay date</label><input type="text" id="payDate"></div>
     </div>
     <div class="row2">
-      <div><label class="f">計上拠点 / Site</label><input type="text" id="kyoten"></div>
-      <div><label class="f">計上部署名 / Dept</label><input type="text" id="busho"></div>
+      <div><label class="f">計上拠点 / Site</label><input type="text" id="kyoten" list="dlKyoten"></div>
+      <div><label class="f">計上部署名 / Dept</label><input type="text" id="busho" list="dlBusho"></div>
     </div>
-    <label class="f">費目種別 / Expense type</label><input type="text" id="himoku">
+    <label class="f">費目種別 / Expense type</label><input type="text" id="himoku" list="dlHimoku">
     <div class="row2">
-      <div><label class="f">ＰＪ番号 / PJ No.</label><input type="text" id="pjNo"></div>
+      <div><label class="f">ＰＪ番号 / PJ No.</label><input type="text" id="pjNo" list="dlPj"></div>
       <div><label class="f">会計ＰＪコード / Acct PJ</label><input type="text" id="kaikei"></div>
     </div>
     <label class="f">ＰＪ名 / PJ name</label><input type="text" id="pjName">
-    <label class="f"><input type="checkbox" id="useHanko" checked> 担当者印を押す / Add my seal</label>
+    <label class="f" style="margin-top:12px">押印する印鑑 / Seals</label>
+    <div class="slots" id="slots"></div>
     <p class="note">支払日は「対象月の末締め → 支払先ごとの支払サイト」で自動計算します。手で直すこともできます。</p>
   </div>
 </section>
@@ -112,95 +129,179 @@ dialog textarea{height:260px;font-family:Consolas,monospace;font-size:12px}
       <img id="stampPrev" class="hidden" alt="stamp preview">
     </div>
   </div>
-  <p class="note">ファイルはこのブラウザの中だけで処理され、どこにも送信されません。印影と支払先設定もこのブラウザにだけ保存されます。<br>Files are processed only in this browser; nothing is uploaded.</p>
+  <p class="note">ファイルはこのブラウザの中だけで処理され、どこにも送信されません。印鑑・支払先・PJの設定もこのブラウザにだけ保存されます。<br>Files are processed only in this browser; nothing is uploaded.</p>
 </section>
 </main>
+<datalist id="dlPj"></datalist><datalist id="dlKyoten"></datalist><datalist id="dlBusho"></datalist><datalist id="dlHimoku"></datalist>
 
 <dialog id="dlg"><div class="in">
-  <h2 style="margin-top:0;color:var(--blue);font-size:16px">設定 / Settings</h2>
-  <label class="f">担当者印の画像（PNG推奨・背景透過） / Seal image</label>
-  <input type="file" id="hankoFile" accept="image/png,image/jpeg"><img id="hankoPrev" alt="">
-  <label class="f">支払先一覧（JSON） / Vendors</label>
-  <textarea id="vendJson" spellcheck="false"></textarea>
-  <p class="note">項目：name（表示名）, keywords（自動判定の語）, kyoten, himoku, busho, pjNo, pjName, kaikei, payMonths（何か月後）, payDay（日。31＝月末）</p>
-  <div class="btns">
-    <button class="primary" id="btnSave">保存 / Save</button>
-    <button id="btnExportSet">設定を書き出し / Export settings</button>
-    <button id="btnImportSet">設定を読み込み / Import settings</button>
-    <input type="file" id="setFile" accept=".json" class="hidden">
-    <span class="sp" style="flex:1"></span>
-    <button id="btnClose">閉じる / Close</button>
+  <div style="display:flex;align-items:center"><h2 style="margin:0;color:var(--blue);font-size:16px">設定 / Settings</h2><span class="sp"></span><button id="btnClose">閉じる / Close</button></div>
+  <div class="tabs" style="margin-top:10px">
+    <button data-tab="tVend" class="on">支払先 / Vendors</button>
+    <button data-tab="tPj">PJ一覧 / Projects</button>
+    <button data-tab="tSeal">印鑑 / Seals</button>
+    <button data-tab="tBak">読込・書出 / Backup</button>
   </div>
-  <div id="setMsg" class="msg"></div>
+  <div id="tVend" class="pane"></div>
+  <div id="tPj" class="pane hidden"></div>
+  <div id="tSeal" class="pane hidden"></div>
+  <div id="tBak" class="pane hidden">
+    <p>設定（支払先・PJ一覧・印鑑）をJSONファイルで書き出し／読み込みします。Boxなどに保管し、別の端末ではここから読み込んでください。</p>
+    <div class="btns">
+      <button id="btnExportSet">すべて書き出し / Export all</button>
+      <button id="btnExportNoSeal">印鑑なしで書き出し / Export without seals</button>
+      <button id="btnImportSet">読み込み（置き換え） / Import</button>
+      <input type="file" id="setFile" accept=".json" class="hidden">
+    </div>
+    <p class="note">「印鑑なし」は他のメンバーへの配布用です。読み込むと、ファイルに含まれる項目だけが置き換わります（印鑑が入っていないファイルなら、登録済みの印鑑はそのまま残ります）。</p>
+  </div>
+  <div class="btns"><button class="primary" id="btnSave">保存 / Save</button><span id="setMsg" class="msg" style="margin:0"></span></div>
 </div></dialog>
 
 <script>
 'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const KEY='paystamp.settings.v1';
-const DEFAULT={hanko:null,vendors:[
- {name:'（例）サンプル支払先',keywords:['サンプル'],kyoten:'S新横',himoku:'業務委託費',busho:'技術',pjNo:'',pjName:'',kaikei:'',payMonths:2,payDay:10}
-]};
+const SLOT_NAMES=['経理担当者①','経理担当者②','承認者①','承認者②','担当者①','担当者②'];
+const VEND_FIELDS=[['name','表示名 / Name','w2'],['keywords','自動判定の語（カンマ区切り）','w2'],['kyoten','計上拠点',''],['himoku','費目種別',''],['busho','計上部署名',''],['kaikei','会計ＰＪコード',''],['pjNo','ＰＪ番号',''],['pjName','ＰＪ名','w2'],['payMonths','支払：何か月後',''],['payDay','支払日（31＝月末）','']];
+const blankVendor=()=>({name:'新しい支払先',keywords:[],kyoten:'S新横',himoku:'業務委託費',busho:'技術',pjNo:'',pjName:'',kaikei:'',payMonths:2,payDay:10});
 let settings=load();
-let cur={kind:null,name:'',bytes:null,text:'',pdf:null,pageCount:0,zip:null,sheets:[]};
-let stampURL=null, hankoImg=null;
+let cur={kind:null,name:'',bytes:null,text:'',pdf:null,pageCount:0,sheets:[]};
+let stampURL=null, sealImgs=[];
 let pos={x:0,y:0,set:false};
 
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.vendors))return s}catch(e){}return structuredClone(DEFAULT)}
+function normalize(s){
+  s=s||{};
+  const out={vendors:Array.isArray(s.vendors)?s.vendors:[],projects:Array.isArray(s.projects)?s.projects:[],seals:Array.isArray(s.seals)?s.seals:[],slots:Array.isArray(s.slots)?s.slots:null};
+  if(!out.seals.length&&s.hanko)out.seals=[{name:'担当印',img:s.hanko}];
+  if(!out.slots)out.slots=['','','','','',out.seals.length?0:''];
+  return out;
+}
+function load(){try{return normalize(JSON.parse(localStorage.getItem(KEY)))}catch(e){return normalize({})}}
 function save(){localStorage.setItem(KEY,JSON.stringify(settings))}
 
-/* ---------- 設定 ---------- */
-function refreshVendors(sel){
-  const v=$('vendor');v.innerHTML='';
-  settings.vendors.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=x.name;v.appendChild(o)});
-  if(sel!=null)v.value=sel;
+/* ---------- 印鑑 ---------- */
+async function loadSeals(){sealImgs=await Promise.all(settings.seals.map(s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=s.img})))}
+function transparentize(dataURL,doIt){
+  return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{
+    const k=Math.min(1,400/Math.max(im.width,im.height));const w=Math.round(im.width*k),h=Math.round(im.height*k);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+    const d=x.getImageData(0,0,w,h),p=d.data;let x0=w,y0=h,x1=-1,y1=-1;
+    for(let i=0;i<p.length;i+=4){
+      if(doIt){const m=Math.min(p[i],p[i+1],p[i+2]);if(m>=235)p[i+3]=0;else if(m>200)p[i+3]=Math.min(p[i+3],Math.round(255*(235-m)/35))}
+      if(p[i+3]>20){const q=i/4,px=q%w,py=(q/w)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}
+    }
+    x.putImageData(d,0,0);if(x1<0){rej(new Error('画像が空です'));return}
+    const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
+    res(o.toDataURL('image/png'))};im.onerror=()=>rej(new Error('画像を読み込めません'));im.src=dataURL});
 }
-async function loadHanko(){
-  hankoImg=null;
-  if(settings.hanko){hankoImg=new Image();hankoImg.src=settings.hanko;await hankoImg.decode().catch(()=>{hankoImg=null})}
+function renderSlots(){
+  const box=$('slots');box.innerHTML='';
+  SLOT_NAMES.forEach((n,i)=>{const d=document.createElement('div');
+    d.innerHTML=`<label>${n}</label><select data-slot="${i}"><option value="">（なし）</option>${settings.seals.map((s,j)=>`<option value="${j}">${esc(s.name)}</option>`).join('')}</select>`;
+    const sel=d.querySelector('select');const v=settings.slots[i];sel.value=(v===''||v==null||!settings.seals[v])?'':String(v);
+    sel.onchange=()=>{settings.slots[i]=sel.value===''?'':Number(sel.value);save();redraw()};box.appendChild(d)});
 }
-$('btnSettings').onclick=()=>{$('vendJson').value=JSON.stringify(settings.vendors,null,2);$('hankoPrev').src=settings.hanko||'';$('setMsg').textContent='';$('dlg').showModal()};
-$('btnClose').onclick=()=>$('dlg').close();
-$('hankoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('hankoPrev').src=r.result;$('hankoPrev').dataset.new=r.result};r.readAsDataURL(f)};
+
+/* ---------- 設定画面 ---------- */
+let draft=null;
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['tVend','tPj','tSeal','tBak'].forEach(t=>$(t).classList.toggle('hidden',t!==b.dataset.tab))});
+$('btnSettings').onclick=()=>{draft=structuredClone(settings);renderVend();renderPj();renderSeal();$('setMsg').textContent='';$('dlg').showModal()};
+$('btnClose').onclick=()=>{$('dlg').close()};
+function renderVend(){
+  const p=$('tVend');p.innerHTML='';
+  draft.vendors.forEach((v,i)=>{const e=document.createElement('div');e.className='ed';
+    e.innerHTML=`<div class="g">${VEND_FIELDS.map(([k,l,c])=>`<div class="${c}"><label>${l}</label><input type="${k==='payMonths'||k==='payDay'?'number':'text'}" data-k="${k}" ${k==='pjNo'?'list="dlPj"':''} value="${esc(k==='keywords'?(v.keywords||[]).join(', '):v[k])}"></div>`).join('')}</div>
+    <div class="btns"><button class="small" data-a="up">↑ 上へ</button><button class="small danger" data-a="del">削除 / Delete</button></div>`;
+    e.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.k;
+      if(k==='keywords')v.keywords=inp.value.split(/[,、，]/).map(s=>s.trim()).filter(Boolean);
+      else if(k==='payMonths'||k==='payDay')v[k]=Number(inp.value);else v[k]=inp.value;
+      if(k==='pjNo'){const pj=draft.projects.find(x=>x.no===inp.value);if(pj){v.pjName=pj.name;e.querySelector('[data-k=pjName]').value=pj.name}}});
+    e.querySelector('[data-a=del]').onclick=()=>{if(confirm(`「${v.name}」を削除しますか？`)){draft.vendors.splice(i,1);renderVend()}};
+    e.querySelector('[data-a=up]').onclick=()=>{if(i>0){[draft.vendors[i-1],draft.vendors[i]]=[draft.vendors[i],draft.vendors[i-1]];renderVend()}};
+    p.appendChild(e)});
+  const b=document.createElement('button');b.textContent='＋ 支払先を追加 / Add vendor';b.onclick=()=>{draft.vendors.push(blankVendor());renderVend();p.scrollTop=p.scrollHeight};p.appendChild(b);
+}
+function renderPj(){
+  const p=$('tPj');p.innerHTML='<p class="note" style="margin-top:0">ここに登録したPJ番号は、入力欄の候補に出ます。番号を選ぶとPJ名が自動で入ります。</p>';
+  const t=document.createElement('table');t.className='pj';t.innerHTML='<tr><td style="width:30%"><label class="f">ＰＪ番号</label></td><td><label class="f">ＰＪ名</label></td><td style="width:70px"></td></tr>';
+  draft.projects.forEach((pj,i)=>{const r=document.createElement('tr');r.innerHTML=`<td><input type="text" value="${esc(pj.no)}" data-k="no"></td><td><input type="text" value="${esc(pj.name)}" data-k="name"></td><td><button class="small danger">削除</button></td>`;
+    r.querySelectorAll('input').forEach(inp=>inp.oninput=()=>pj[inp.dataset.k]=inp.value);r.querySelector('button').onclick=()=>{draft.projects.splice(i,1);renderPj()};t.appendChild(r)});
+  p.appendChild(t);const b=document.createElement('button');b.style.marginTop='8px';b.textContent='＋ PJを追加 / Add project';b.onclick=()=>{draft.projects.push({no:'',name:''});renderPj()};p.appendChild(b);
+}
+function renderSeal(){
+  const p=$('tSeal');p.innerHTML='<p class="note" style="margin-top:0">PNG・JPEGどちらでも登録できます。「白い背景を透過」をオンにすると、白地を自動で透明にします。</p>';
+  draft.seals.forEach((s,i)=>{const e=document.createElement('div');e.className='ed seal';
+    e.innerHTML=`<img src="${s.img}" alt=""><div style="flex:1"><label>名前 / Name</label><input type="text" value="${esc(s.name)}"></div><button class="small" data-a="rep">画像を差し替え</button><button class="small danger" data-a="del">削除</button>`;
+    e.querySelector('input').oninput=ev=>s.name=ev.target.value;
+    e.querySelector('[data-a=del]').onclick=()=>{if(confirm(`印鑑「${s.name}」を削除しますか？`)){draft.seals.splice(i,1);draft.slots=draft.slots.map(v=>v===i?'':(typeof v==='number'&&v>i?v-1:v));renderSeal()}};
+    e.querySelector('[data-a=rep]').onclick=()=>pickSeal(img=>{s.img=img;renderSeal()});
+    p.appendChild(e)});
+  const row=document.createElement('div');row.className='btns';
+  row.innerHTML='<input type="text" id="newSealName" placeholder="名前（例：坂口）" style="max-width:220px"><button>＋ 印鑑を追加 / Add seal</button><label style="font-size:12px"><input type="checkbox" id="sealTr" checked> 白い背景を透過</label>';
+  row.querySelector('button').onclick=()=>{const n=$('newSealName').value.trim();if(!n){msg('setMsg','印鑑の名前を入力してください','warn');return}pickSeal(img=>{draft.seals.push({name:n,img});renderSeal()})};
+  p.appendChild(row);
+}
+function pickSeal(cb){
+  const f=document.createElement('input');f.type='file';f.accept='image/png,image/jpeg';
+  f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=async()=>{try{cb(await transparentize(r.result,$('sealTr')?$('sealTr').checked:true))}catch(e){msg('setMsg',e.message,'warn')}};r.readAsDataURL(file)};f.click();
+}
 $('btnSave').onclick=async()=>{
-  try{const v=JSON.parse($('vendJson').value);if(!Array.isArray(v))throw new Error('配列ではありません');settings.vendors=v}
-  catch(e){msg('setMsg','JSONの形式が正しくありません: '+e.message,'warn');return}
-  if($('hankoPrev').dataset.new){settings.hanko=$('hankoPrev').dataset.new;delete $('hankoPrev').dataset.new}
-  save();await loadHanko();refreshVendors(0);applyVendor();msg('setMsg','保存しました / Saved','ok');
+  draft.vendors.forEach(v=>{if(!Array.isArray(v.keywords))v.keywords=[]});
+  draft.projects=draft.projects.filter(p=>p.no||p.name);
+  settings=normalize(draft);save();await afterSettings();msg('setMsg','保存しました / Saved','ok');
 };
-$('btnExportSet').onclick=()=>download(new Blob([JSON.stringify(settings,null,2)],{type:'application/json'}),'paystamp_settings.json');
+async function afterSettings(){
+  await loadSeals();renderSlots();fillDatalists();
+  const keep=$('vendor').value;refreshVendors();if(settings.vendors[keep])$('vendor').value=keep;applyVendor();
+}
+function exportSettings(withSeals){const o={vendors:settings.vendors,projects:settings.projects};if(withSeals){o.seals=settings.seals;o.slots=settings.slots}
+  download(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}),withSeals?'paystamp_settings.json':'paystamp_settings_noseal.json')}
+$('btnExportSet').onclick=()=>exportSettings(true);
+$('btnExportNoSeal').onclick=()=>exportSettings(false);
 $('btnImportSet').onclick=()=>$('setFile').click();
 $('setFile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const s=JSON.parse(await f.text());if(!Array.isArray(s.vendors))throw new Error('vendorsがありません');settings={hanko:s.hanko||null,vendors:s.vendors};save();await loadHanko();
-    $('vendJson').value=JSON.stringify(settings.vendors,null,2);$('hankoPrev').src=settings.hanko||'';refreshVendors(0);applyVendor();msg('setMsg','読み込みました / Imported','ok')}
+  try{const s=JSON.parse(await f.text());const n=normalize(s);
+    if(Array.isArray(s.vendors))settings.vendors=n.vendors;
+    if(Array.isArray(s.projects))settings.projects=n.projects;
+    if(Array.isArray(s.seals)||s.hanko){settings.seals=n.seals;settings.slots=n.slots}
+    save();draft=structuredClone(settings);renderVend();renderPj();renderSeal();await afterSettings();msg('setMsg','読み込みました / Imported','ok')}
   catch(err){msg('setMsg','読み込めません: '+err.message,'warn')}
   e.target.value='';
 };
+function fillDatalists(){
+  const set=(id,arr)=>{$(id).innerHTML=[...new Set(arr.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')};
+  $('dlPj').innerHTML=settings.projects.map(p=>`<option value="${esc(p.no)}">${esc(p.name)}</option>`).join('');
+  set('dlKyoten',['S新横','C本社','B半々',...settings.vendors.map(v=>v.kyoten)]);
+  set('dlBusho',['営業','技術','業務','購買','印西',...settings.vendors.map(v=>v.busho)]);
+  set('dlHimoku',settings.vendors.map(v=>v.himoku));
+}
 
 /* ---------- 項目 ---------- */
+function refreshVendors(){const v=$('vendor');v.innerHTML='';settings.vendors.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=x.name;v.appendChild(o)})}
 function ymPrev(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function payDateFor(ym,v){
   const [y,m]=ym.split('-').map(Number);const pm=Number(v.payMonths??2), pd=Number(v.payDay??10);
   const base=new Date(y,m-1+pm,1);const last=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();
-  const day=Math.min(pd,last);return `${base.getFullYear()}年${base.getMonth()+1}月${day}日`;
+  return `${base.getFullYear()}年${base.getMonth()+1}月${Math.min(pd,last)}日`;
 }
 function applyVendor(){
   const v=settings.vendors[$('vendor').value]||{};
   for(const k of ['kyoten','himoku','busho','pjNo','pjName','kaikei'])$(k).value=v[k]||'';
   if(!$('month').value)$('month').value=ymPrev();
-  $('payDate').value=payDateFor($('month').value,v);
-  redraw();
+  $('payDate').value=payDateFor($('month').value,v);redraw();
 }
 $('vendor').onchange=applyVendor;
-$('month').onchange=()=>{const v=settings.vendors[$('vendor').value]||{};$('payDate').value=payDateFor($('month').value,v);redraw()};
-for(const k of ['payDate','kyoten','himoku','busho','pjNo','pjName','kaikei'])$(k).addEventListener('input',redraw);
-$('useHanko').onchange=redraw;
+$('month').onchange=()=>{$('payDate').value=payDateFor($('month').value,settings.vendors[$('vendor').value]||{});redraw()};
+for(const k of ['payDate','kyoten','himoku','busho','pjName','kaikei'])$(k).addEventListener('input',redraw);
+$('pjNo').addEventListener('input',()=>{const pj=settings.projects.find(p=>p.no===$('pjNo').value);if(pj)$('pjName').value=pj.name;redraw()});
 
 function detect(text){
-  const t=text.replace(/\s+/g,'');
-  let hit=-1;settings.vendors.forEach((v,i)=>{if(hit<0&&(v.keywords||[]).some(k=>k&&t.includes(k.replace(/\s+/g,''))))hit=i});
+  const t=text.replace(/\s+/g,'');let hit=-1;
+  settings.vendors.forEach((v,i)=>{if(hit<0&&(v.keywords||[]).some(k=>k&&t.includes(k.replace(/\s+/g,''))))hit=i});
   if(hit>=0)$('vendor').value=hit;
   const m=t.match(/(?:(\d{4})年)?(\d{1,2})月(?:分|度分)/);
   if(m){const now=new Date();let y=m[1]?Number(m[1]):now.getFullYear();const mo=Number(m[2]);if(!m[1]&&mo>now.getMonth()+1)y--;$('month').value=y+'-'+String(mo).padStart(2,'0')}
@@ -208,13 +309,13 @@ function detect(text){
   return hit>=0;
 }
 
-/* ---------- スタンプ描画 ---------- */
+/* ---------- スタンプ描画（背景透過） ---------- */
 const S=4, W=342, RH=19, SEAL=41, LC=114, H=RH*9+SEAL;
-function fitText(ctx,txt,max,size,weight=''){let s=size;do{ctx.font=`${weight} ${s}px "Noto Sans JP","Yu Gothic",sans-serif`;if(ctx.measureText(txt).width<=max)break;s-=0.5}while(s>6);}
+function fitText(ctx,txt,max,size){let s=size;do{ctx.font=`${s}px "Noto Sans JP","Yu Gothic",sans-serif`;if(ctx.measureText(txt).width<=max)break;s-=0.5}while(s>6)}
 async function drawStamp(){
   await document.fonts.load('11px "Noto Sans JP"').catch(()=>{});
   const c=document.createElement('canvas');c.width=W*S;c.height=H*S;c.setAttribute('lang','ja');
-  const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const x=c.getContext('2d');x.scale(S,S);
   const col=getComputedStyle(document.documentElement).getPropertyValue('--stamp').trim()||'#0070C0';
   x.strokeStyle=col;x.fillStyle=col;x.textBaseline='middle';
   const [yy,mm]=($('month').value||ymPrev()).split('-');
@@ -224,13 +325,14 @@ async function drawStamp(){
   const vals=[$('kyoten').value,$('himoku').value,$('busho').value,$('payDate').value,$('pjNo').value,$('pjName').value,$('kaikei').value];
   labels.forEach((l,i)=>{const cy=RH*(i+1)+RH/2+0.5;fitText(x,l,LC-6,11);x.fillText(l,3,cy);if(vals[i]){fitText(x,vals[i],W-LC-8,11);x.fillText(vals[i],LC+4,cy)}});
   x.textAlign='center';['経理担当者','承認者','担当者'].forEach((l,i)=>{fitText(x,l,W/3-6,11);x.fillText(l,W/6+i*W/3,RH*8+RH/2+0.5)});
-  // 罫線
   const ln=(a,b,c2,d,w)=>{x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke()};
   for(let r=1;r<=9;r++)ln(0,RH*r,W,RH*r,1.6);
   ln(LC,RH,LC,RH*8,1.6);ln(W/3,RH*8,W/3,H,1.6);ln(W*2/3,RH*8,W*2/3,H,1.6);
   for(const k of [1,3,5])ln(W*k/6,RH*9,W*k/6,H,1.6);
   x.lineWidth=2.4;x.strokeRect(1.2,1.2,W-2.4,H-2.4);
-  if($('useHanko').checked&&hankoImg){const cw=W/6,ch=SEAL-6;const sc=Math.min((cw-6)/hankoImg.width,ch/hankoImg.height);const iw=hankoImg.width*sc,ih=hankoImg.height*sc;x.drawImage(hankoImg,W*5/6+(cw-iw)/2,RH*9+(SEAL-ih)/2,iw,ih)}
+  settings.slots.forEach((sv,i)=>{const im=(sv===''||sv==null)?null:sealImgs[sv];if(!im)return;
+    const cw=W/6,ch=SEAL-6;const sc=Math.min((cw-6)/im.width,ch/im.height);const iw=im.width*sc,ih=im.height*sc;
+    x.drawImage(im,W*i/6+(cw-iw)/2,RH*9+(SEAL-ih)/2,iw,ih)});
   return c.toDataURL('image/png');
 }
 let drawing=null;
@@ -250,7 +352,7 @@ $('file').onchange=e=>{if(e.target.files[0])openFile(e.target.files[0]);e.target
 
 async function openFile(f){
   const name=f.name, bytes=new Uint8Array(await f.arrayBuffer());
-  cur={kind:null,name,bytes,text:'',pdf:null,pageCount:0,zip:null,sheets:[]};pos.set=false;
+  cur={kind:null,name,bytes,text:'',pdf:null,pageCount:0,sheets:[]};pos.set=false;
   $('pdfCtl').classList.add('hidden');$('xlsxCtl').classList.add('hidden');$('viewer').classList.add('hidden');$('stampPrev').classList.add('hidden');$('exMsg').textContent='';
   try{
     if(/\.pdf$/i.test(name)){
@@ -259,9 +361,9 @@ async function openFile(f){
       const tc=await (await cur.pdf.getPage(1)).getTextContent();cur.text=tc.items.map(i=>i.str).join(' ');
       $('pdfCtl').classList.remove('hidden');$('viewer').classList.remove('hidden');
     }else if(/\.xlsx$/i.test(name)){
-      cur.kind='xlsx';cur.zip=await JSZip.loadAsync(bytes,{createFolders:false});cur.sheets=await listSheets(cur.zip);
+      cur.kind='xlsx';const zip=await JSZip.loadAsync(bytes,{createFolders:false});cur.sheets=await listSheets(zip);
       const sh=$('sheet');sh.innerHTML='';cur.sheets.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;sh.appendChild(o)});
-      const ss=cur.zip.file('xl/sharedStrings.xml');cur.text=ss?(await ss.async('string')).replace(/<[^>]+>/g,' '):'';
+      const ss=zip.file('xl/sharedStrings.xml');cur.text=ss?(await ss.async('string')).replace(/<[^>]+>/g,' '):'';
       $('xlsxCtl').classList.remove('hidden');
     }else throw new Error('PDFかxlsxを選んでください');
     const found=detect(cur.text);
@@ -315,7 +417,7 @@ $('btnExport').onclick=async()=>{
 async function stampPdf(png){
   const doc=await PDFLib.PDFDocument.load(cur.bytes,{ignoreEncryption:true});
   const page=doc.getPage(Number($('page').value)-1);const img=await doc.embedPng(png);
-  const rot=page.getRotation().angle%360;if(rot)throw new Error('回転したページには未対応です');
+  if(page.getRotation().angle%360)throw new Error('回転したページには未対応です');
   const cb=page.getCropBox();const wPt=mm2pt(Number($('width').value)),hPt=wPt*H/W;
   page.drawImage(img,{x:cb.x+pos.x,y:cb.y+cb.height-pos.y-hPt,width:wPt,height:hPt});
   return await doc.save();
@@ -332,7 +434,8 @@ function nextRid(xml){let n=0;for(const m of xml.matchAll(/Id="rId(\d+)"/g))n=Ma
 function freeName(zip,prefix,ext){let i=1;while(zip.file(`${prefix}${i}.${ext}`))i++;return`${prefix}${i}.${ext}`}
 const EMPTY_RELS='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
 async function stampXlsx(png){
-  const zip=await JSZip.loadAsync(cur.bytes,{createFolders:false});const _f=zip.file.bind(zip);zip.file=(n,d,o)=>d===undefined?_f(n):_f(n,d,Object.assign({createFolders:false},o||{}));const sheet=cur.sheets[Number($('sheet').value)];
+  const zip=await JSZip.loadAsync(cur.bytes,{createFolders:false});const _f=zip.file.bind(zip);zip.file=(n,d,o)=>d===undefined?_f(n):_f(n,d,Object.assign({createFolders:false},o||{}));
+  const sheet=cur.sheets[Number($('sheet').value)];
   const {c,r}=colRow($('anchor').value);const wE=Math.round(Number($('xwidth').value)*36000),hE=Math.round(wE*H/W);
   let ct=await zip.file('[Content_Types].xml').async('string');
   const mediaPath=freeName(zip,'xl/media/paystamp','png');zip.file(mediaPath,png);
@@ -356,10 +459,9 @@ async function stampXlsx(png){
   const dRelsP=relsPath(drawingPath);let dRels=zip.file(dRelsP)?await zip.file(dRelsP).async('string'):EMPTY_RELS;
   const irid=nextRid(dRels);dRels=dRels.replace('</Relationships>',`<Relationship Id="${irid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaPath.split('/').pop()}"/></Relationships>`);
   const rootTag=/<([A-Za-z0-9]+:)?wsDr\b[^>]*>/.exec(dXml);const xp=(rootTag&&rootTag[1])||'';
-  const nsDecl=rootTag[0];const aPfx=/xmlns:a=/.test(nsDecl)?'a':null;
+  const aNs=/xmlns:a=/.test(rootTag[0])?'':' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
   let maxId=1;for(const m of dXml.matchAll(/cNvPr[^>]*\sid="(\d+)"/g))maxId=Math.max(maxId,Number(m[1]));
-  const A=aPfx?'a:':'a:';const aNs=aPfx?'':' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
-  const anchor=`<${xp}oneCellAnchor${aNs}><${xp}from><${xp}col>${c}</${xp}col><${xp}colOff>0</${xp}colOff><${xp}row>${r}</${xp}row><${xp}rowOff>0</${xp}rowOff></${xp}from><${xp}ext cx="${wE}" cy="${hE}"/><${xp}pic><${xp}nvPicPr><${xp}cNvPr id="${maxId+1}" name="支払スタンプ"/><${xp}cNvPicPr><${A}picLocks noChangeAspect="1"/></${xp}cNvPicPr></${xp}nvPicPr><${xp}blipFill><${A}blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${irid}"/><${A}stretch><${A}fillRect/></${A}stretch></${xp}blipFill><${xp}spPr><${A}xfrm><${A}off x="0" y="0"/><${A}ext cx="${wE}" cy="${hE}"/></${A}xfrm><${A}prstGeom prst="rect"><${A}avLst/></${A}prstGeom></${xp}spPr></${xp}pic><${xp}clientData/></${xp}oneCellAnchor>`;
+  const anchor=`<${xp}oneCellAnchor${aNs}><${xp}from><${xp}col>${c}</${xp}col><${xp}colOff>0</${xp}colOff><${xp}row>${r}</${xp}row><${xp}rowOff>0</${xp}rowOff></${xp}from><${xp}ext cx="${wE}" cy="${hE}"/><${xp}pic><${xp}nvPicPr><${xp}cNvPr id="${maxId+1}" name="支払スタンプ"/><${xp}cNvPicPr><a:picLocks noChangeAspect="1"/></${xp}cNvPicPr></${xp}nvPicPr><${xp}blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${irid}"/><a:stretch><a:fillRect/></a:stretch></${xp}blipFill><${xp}spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${wE}" cy="${hE}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></${xp}spPr></${xp}pic><${xp}clientData/></${xp}oneCellAnchor>`;
   dXml=dXml.replace(new RegExp(`</${xp}wsDr>\\s*$`),anchor+`</${xp}wsDr>`);
   zip.file(drawingPath,dXml);zip.file(dRelsP,dRels);zip.file('[Content_Types].xml',ct);
   return await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
@@ -369,8 +471,8 @@ async function stampXlsx(png){
 function msg(id,t,k){const e=$(id);e.textContent=t;e.className='msg '+(k||'')}
 function download(blob,fn){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 
-(async()=>{await loadHanko();refreshVendors(0);$('month').value=ymPrev();applyVendor();
-  if(!settings.hanko)msg('fileInfo','はじめに「設定」から印影画像と支払先を登録してください（設定ファイルの読み込みでも可）。','warn');})();
+(async()=>{save();await loadSeals();renderSlots();fillDatalists();refreshVendors();$('month').value=ymPrev();applyVendor();
+  if(!settings.vendors.length||!settings.seals.length)msg('fileInfo','はじめに「設定」で支払先・印鑑を登録するか、「読込・書出」から設定ファイルを読み込んでください。','warn');})();
 </script>
 </body>
 </html>
