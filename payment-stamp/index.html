@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>支払スタンプ押印ツール / Payment Stamp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root{--blue:#0b4f8a;--stamp:#0070C0;--ink:#1f2933;--sub:#5b6773;--line:#d5dbe1;--bg:#f4f6f8;--ok:#1a7f37;--warn:#b54708}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans JP","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+header{background:var(--blue);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:700}
+header .en{font-size:12px;opacity:.8}
+header .sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+button:disabled{opacity:.5;cursor:not-allowed}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+main{display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--blue)}
+.card h2 small{color:var(--sub);font-weight:400;margin-left:6px}
+#drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--sub);cursor:pointer}
+#drop.over{border-color:var(--blue);background:#eef5fb}
+label.f{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
+input[type=text],input[type=month],input[type=number],select,textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.note{font-size:12px;color:var(--sub);margin-top:6px}
+.msg{font-size:12px;margin-top:8px}
+.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
+#viewer{position:relative;display:inline-block;touch-action:none}
+#viewer canvas{display:block;box-shadow:0 1px 4px rgba(0,0,0,.2);background:#fff}
+#overlay{position:absolute;cursor:move;outline:1px dashed rgba(0,112,192,.6);user-select:none;-webkit-user-drag:none}
+#stage{overflow:auto;text-align:center}
+#stampPrev{max-width:100%;border:1px solid var(--line);background:#fff}
+dialog{border:none;border-radius:10px;padding:0;width:min(760px,95vw)}
+dialog .in{padding:16px}
+dialog textarea{height:260px;font-family:Consolas,monospace;font-size:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hidden{display:none}
+#hankoPrev{height:48px;vertical-align:middle;margin-left:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>支払スタンプ押印ツール</h1><span class="en">Payment Stamp Tool</span>
+  <span class="sp"></span>
+  <button id="btnSettings">設定 / Settings</button>
+</header>
+<main>
+<section>
+  <div class="card">
+    <h2>1. 受領ファイル<small>Received file</small></h2>
+    <div id="drop">PDF / xlsx をここにドロップ、またはクリック<br><small>Drop or click to choose a PDF or xlsx</small></div>
+    <input type="file" id="file" accept=".pdf,.xlsx" class="hidden">
+    <div id="fileInfo" class="msg"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>2. スタンプ内容の確認<small>Check stamp fields</small></h2>
+    <label class="f">支払先 / Vendor</label>
+    <select id="vendor"></select>
+    <div class="row2">
+      <div><label class="f">対象月（締め月） / Month</label><input type="month" id="month"></div>
+      <div><label class="f">支払日 / Pay date</label><input type="text" id="payDate"></div>
+    </div>
+    <div class="row2">
+      <div><label class="f">計上拠点 / Site</label><input type="text" id="kyoten"></div>
+      <div><label class="f">計上部署名 / Dept</label><input type="text" id="busho"></div>
+    </div>
+    <label class="f">費目種別 / Expense type</label><input type="text" id="himoku">
+    <div class="row2">
+      <div><label class="f">ＰＪ番号 / PJ No.</label><input type="text" id="pjNo"></div>
+      <div><label class="f">会計ＰＪコード / Acct PJ</label><input type="text" id="kaikei"></div>
+    </div>
+    <label class="f">ＰＪ名 / PJ name</label><input type="text" id="pjName">
+    <label class="f"><input type="checkbox" id="useHanko" checked> 担当者印を押す / Add my seal</label>
+    <p class="note">支払日は「対象月の末締め → 支払先ごとの支払サイト」で自動計算します。手で直すこともできます。</p>
+  </div>
+</section>
+<section>
+  <div class="card">
+    <h2>3. 位置の調整と出力<small>Place &amp; export</small></h2>
+    <div id="pdfCtl" class="hidden">
+      <div class="row2">
+        <div><label class="f">ページ / Page</label><select id="page"></select></div>
+        <div><label class="f">スタンプ幅 / Width (mm): <span id="wv"></span></label><input type="range" id="width" min="40" max="130" value="72" style="width:100%"></div>
+      </div>
+      <p class="note">スタンプをドラッグして位置を決めてください（初期位置は右下）。/ Drag the stamp to place it.</p>
+    </div>
+    <div id="xlsxCtl" class="hidden">
+      <div class="row2">
+        <div><label class="f">シート / Sheet</label><select id="sheet"></select></div>
+        <div><label class="f">貼付け位置（左上セル） / Anchor cell</label><input type="text" id="anchor" value="H37"></div>
+      </div>
+      <label class="f">スタンプ幅 / Width (mm)</label><input type="number" id="xwidth" value="95" min="30" max="200">
+      <p class="note">xlsxはファイルの中身はそのままで、スタンプを図として貼り付けます。下はスタンプのプレビューです。</p>
+    </div>
+    <div class="btns">
+      <button class="primary" id="btnExport" disabled>提出版を保存 / Export</button>
+    </div>
+    <div id="exMsg" class="msg"></div>
+    <div id="stage" style="margin-top:12px">
+      <div id="viewer"><canvas id="pdfCanvas"></canvas><img id="overlay" alt="stamp" draggable="false" class="hidden"></div>
+      <img id="stampPrev" class="hidden" alt="stamp preview">
+    </div>
+  </div>
+  <p class="note">ファイルはこのブラウザの中だけで処理され、どこにも送信されません。印影と支払先設定もこのブラウザにだけ保存されます。<br>Files are processed only in this browser; nothing is uploaded.</p>
+</section>
+</main>
+
+<dialog id="dlg"><div class="in">
+  <h2 style="margin-top:0;color:var(--blue);font-size:16px">設定 / Settings</h2>
+  <label class="f">担当者印の画像（PNG推奨・背景透過） / Seal image</label>
+  <input type="file" id="hankoFile" accept="image/png,image/jpeg"><img id="hankoPrev" alt="">
+  <label class="f">支払先一覧（JSON） / Vendors</label>
+  <textarea id="vendJson" spellcheck="false"></textarea>
+  <p class="note">項目：name（表示名）, keywords（自動判定の語）, kyoten, himoku, busho, pjNo, pjName, kaikei, payMonths（何か月後）, payDay（日。31＝月末）</p>
+  <div class="btns">
+    <button class="primary" id="btnSave">保存 / Save</button>
+    <button id="btnExportSet">設定を書き出し / Export settings</button>
+    <button id="btnImportSet">設定を読み込み / Import settings</button>
+    <input type="file" id="setFile" accept=".json" class="hidden">
+    <span class="sp" style="flex:1"></span>
+    <button id="btnClose">閉じる / Close</button>
+  </div>
+  <div id="setMsg" class="msg"></div>
+</div></dialog>
+
+<script>
+'use strict';
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+const $=id=>document.getElementById(id);
+const KEY='paystamp.settings.v1';
+const DEFAULT={hanko:null,vendors:[
+ {name:'（例）サンプル支払先',keywords:['サンプル'],kyoten:'S新横',himoku:'業務委託費',busho:'技術',pjNo:'',pjName:'',kaikei:'',payMonths:2,payDay:10}
+]};
+let settings=load();
+let cur={kind:null,name:'',bytes:null,text:'',pdf:null,pageCount:0,zip:null,sheets:[]};
+let stampURL=null, hankoImg=null;
+let pos={x:0,y:0,set:false};
+
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.vendors))return s}catch(e){}return structuredClone(DEFAULT)}
+function save(){localStorage.setItem(KEY,JSON.stringify(settings))}
+
+/* ---------- 設定 ---------- */
+function refreshVendors(sel){
+  const v=$('vendor');v.innerHTML='';
+  settings.vendors.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=x.name;v.appendChild(o)});
+  if(sel!=null)v.value=sel;
+}
+async function loadHanko(){
+  hankoImg=null;
+  if(settings.hanko){hankoImg=new Image();hankoImg.src=settings.hanko;await hankoImg.decode().catch(()=>{hankoImg=null})}
+}
+$('btnSettings').onclick=()=>{$('vendJson').value=JSON.stringify(settings.vendors,null,2);$('hankoPrev').src=settings.hanko||'';$('setMsg').textContent='';$('dlg').showModal()};
+$('btnClose').onclick=()=>$('dlg').close();
+$('hankoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('hankoPrev').src=r.result;$('hankoPrev').dataset.new=r.result};r.readAsDataURL(f)};
+$('btnSave').onclick=async()=>{
+  try{const v=JSON.parse($('vendJson').value);if(!Array.isArray(v))throw new Error('配列ではありません');settings.vendors=v}
+  catch(e){msg('setMsg','JSONの形式が正しくありません: '+e.message,'warn');return}
+  if($('hankoPrev').dataset.new){settings.hanko=$('hankoPrev').dataset.new;delete $('hankoPrev').dataset.new}
+  save();await loadHanko();refreshVendors(0);applyVendor();msg('setMsg','保存しました / Saved','ok');
+};
+$('btnExportSet').onclick=()=>download(new Blob([JSON.stringify(settings,null,2)],{type:'application/json'}),'paystamp_settings.json');
+$('btnImportSet').onclick=()=>$('setFile').click();
+$('setFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const s=JSON.parse(await f.text());if(!Array.isArray(s.vendors))throw new Error('vendorsがありません');settings={hanko:s.hanko||null,vendors:s.vendors};save();await loadHanko();
+    $('vendJson').value=JSON.stringify(settings.vendors,null,2);$('hankoPrev').src=settings.hanko||'';refreshVendors(0);applyVendor();msg('setMsg','読み込みました / Imported','ok')}
+  catch(err){msg('setMsg','読み込めません: '+err.message,'warn')}
+  e.target.value='';
+};
+
+/* ---------- 項目 ---------- */
+function ymPrev(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+function payDateFor(ym,v){
+  const [y,m]=ym.split('-').map(Number);const pm=Number(v.payMonths??2), pd=Number(v.payDay??10);
+  const base=new Date(y,m-1+pm,1);const last=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();
+  const day=Math.min(pd,last);return `${base.getFullYear()}年${base.getMonth()+1}月${day}日`;
+}
+function applyVendor(){
+  const v=settings.vendors[$('vendor').value]||{};
+  for(const k of ['kyoten','himoku','busho','pjNo','pjName','kaikei'])$(k).value=v[k]||'';
+  if(!$('month').value)$('month').value=ymPrev();
+  $('payDate').value=payDateFor($('month').value,v);
+  redraw();
+}
+$('vendor').onchange=applyVendor;
+$('month').onchange=()=>{const v=settings.vendors[$('vendor').value]||{};$('payDate').value=payDateFor($('month').value,v);redraw()};
+for(const k of ['payDate','kyoten','himoku','busho','pjNo','pjName','kaikei'])$(k).addEventListener('input',redraw);
+$('useHanko').onchange=redraw;
+
+function detect(text){
+  const t=text.replace(/\s+/g,'');
+  let hit=-1;settings.vendors.forEach((v,i)=>{if(hit<0&&(v.keywords||[]).some(k=>k&&t.includes(k.replace(/\s+/g,''))))hit=i});
+  if(hit>=0)$('vendor').value=hit;
+  const m=t.match(/(?:(\d{4})年)?(\d{1,2})月(?:分|度分)/);
+  if(m){const now=new Date();let y=m[1]?Number(m[1]):now.getFullYear();const mo=Number(m[2]);if(!m[1]&&mo>now.getMonth()+1)y--;$('month').value=y+'-'+String(mo).padStart(2,'0')}
+  else $('month').value=ymPrev();
+  return hit>=0;
+}
+
+/* ---------- スタンプ描画 ---------- */
+const S=4, W=342, RH=19, SEAL=41, LC=114, H=RH*9+SEAL;
+function fitText(ctx,txt,max,size,weight=''){let s=size;do{ctx.font=`${weight} ${s}px "Noto Sans JP","Yu Gothic",sans-serif`;if(ctx.measureText(txt).width<=max)break;s-=0.5}while(s>6);}
+async function drawStamp(){
+  await document.fonts.load('11px "Noto Sans JP"').catch(()=>{});
+  const c=document.createElement('canvas');c.width=W*S;c.height=H*S;c.setAttribute('lang','ja');
+  const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const col=getComputedStyle(document.documentElement).getPropertyValue('--stamp').trim()||'#0070C0';
+  x.strokeStyle=col;x.fillStyle=col;x.textBaseline='middle';
+  const [yy,mm]=($('month').value||ymPrev()).split('-');
+  const head=`（　${yy.slice(2)}　年　${Number(mm)}　月　分　）　要　支　払　い`;
+  fitText(x,head,W-8,12);x.textAlign='center';x.fillText(head,W/2,RH/2+0.5);x.textAlign='left';
+  const labels=['計上拠点','費目種別','計上部署名','支払日','ＰＪ番号','ＰＪ名','会計ＰＪコード'];
+  const vals=[$('kyoten').value,$('himoku').value,$('busho').value,$('payDate').value,$('pjNo').value,$('pjName').value,$('kaikei').value];
+  labels.forEach((l,i)=>{const cy=RH*(i+1)+RH/2+0.5;fitText(x,l,LC-6,11);x.fillText(l,3,cy);if(vals[i]){fitText(x,vals[i],W-LC-8,11);x.fillText(vals[i],LC+4,cy)}});
+  x.textAlign='center';['経理担当者','承認者','担当者'].forEach((l,i)=>{fitText(x,l,W/3-6,11);x.fillText(l,W/6+i*W/3,RH*8+RH/2+0.5)});
+  // 罫線
+  const ln=(a,b,c2,d,w)=>{x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke()};
+  for(let r=1;r<=9;r++)ln(0,RH*r,W,RH*r,1.6);
+  ln(LC,RH,LC,RH*8,1.6);ln(W/3,RH*8,W/3,H,1.6);ln(W*2/3,RH*8,W*2/3,H,1.6);
+  for(const k of [1,3,5])ln(W*k/6,RH*9,W*k/6,H,1.6);
+  x.lineWidth=2.4;x.strokeRect(1.2,1.2,W-2.4,H-2.4);
+  if($('useHanko').checked&&hankoImg){const cw=W/6,ch=SEAL-6;const sc=Math.min((cw-6)/hankoImg.width,ch/hankoImg.height);const iw=hankoImg.width*sc,ih=hankoImg.height*sc;x.drawImage(hankoImg,W*5/6+(cw-iw)/2,RH*9+(SEAL-ih)/2,iw,ih)}
+  return c.toDataURL('image/png');
+}
+let drawing=null;
+async function redraw(){
+  const p=drawStamp();drawing=p;const url=await p;if(drawing!==p)return;stampURL=url;
+  $('stampPrev').src=url;$('overlay').src=url;
+  if(cur.kind==='xlsx')$('stampPrev').classList.remove('hidden');
+  placeOverlay();
+}
+
+/* ---------- ファイル読込 ---------- */
+$('drop').onclick=()=>$('file').click();
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files[0])openFile(e.dataTransfer.files[0])};
+$('file').onchange=e=>{if(e.target.files[0])openFile(e.target.files[0]);e.target.value=''};
+
+async function openFile(f){
+  const name=f.name, bytes=new Uint8Array(await f.arrayBuffer());
+  cur={kind:null,name,bytes,text:'',pdf:null,pageCount:0,zip:null,sheets:[]};pos.set=false;
+  $('pdfCtl').classList.add('hidden');$('xlsxCtl').classList.add('hidden');$('viewer').classList.add('hidden');$('stampPrev').classList.add('hidden');$('exMsg').textContent='';
+  try{
+    if(/\.pdf$/i.test(name)){
+      cur.kind='pdf';cur.pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;cur.pageCount=cur.pdf.numPages;
+      const pg=$('page');pg.innerHTML='';for(let i=1;i<=cur.pageCount;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' / '+cur.pageCount;pg.appendChild(o)}
+      const tc=await (await cur.pdf.getPage(1)).getTextContent();cur.text=tc.items.map(i=>i.str).join(' ');
+      $('pdfCtl').classList.remove('hidden');$('viewer').classList.remove('hidden');
+    }else if(/\.xlsx$/i.test(name)){
+      cur.kind='xlsx';cur.zip=await JSZip.loadAsync(bytes,{createFolders:false});cur.sheets=await listSheets(cur.zip);
+      const sh=$('sheet');sh.innerHTML='';cur.sheets.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;sh.appendChild(o)});
+      const ss=cur.zip.file('xl/sharedStrings.xml');cur.text=ss?(await ss.async('string')).replace(/<[^>]+>/g,' '):'';
+      $('xlsxCtl').classList.remove('hidden');
+    }else throw new Error('PDFかxlsxを選んでください');
+    const found=detect(cur.text);
+    msg('fileInfo',`${name} を読み込みました。`+(found?'支払先を自動判定しました。内容を確認してください。':'支払先を判定できませんでした。一覧から選んでください。'),found?'ok':'warn');
+    applyVendor();if(cur.kind==='pdf')await renderPage();
+    $('btnExport').disabled=false;
+  }catch(e){msg('fileInfo','読み込めませんでした: '+e.message,'warn');$('btnExport').disabled=true}
+}
+
+/* ---------- PDF表示と配置 ---------- */
+let view={scale:1,w:0,h:0};
+async function renderPage(){
+  const page=await cur.pdf.getPage(Number($('page').value||1));
+  const base=page.getViewport({scale:1});const maxW=Math.min($('stage').clientWidth-10,640);
+  const scale=maxW/base.width;const vp=page.getViewport({scale});const dpr=window.devicePixelRatio||1;
+  const cv=$('pdfCanvas');cv.width=vp.width*dpr;cv.height=vp.height*dpr;cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';
+  await page.render({canvasContext:cv.getContext('2d'),viewport:page.getViewport({scale:scale*dpr})}).promise;
+  view={scale,w:vp.width,h:vp.height,ptW:base.width,ptH:base.height};
+  $('overlay').classList.remove('hidden');placeOverlay();
+}
+$('page').onchange=renderPage;
+const mm2pt=mm=>mm*72/25.4;
+function placeOverlay(){
+  if(cur.kind!=='pdf'||!view.w)return;
+  const wPt=mm2pt(Number($('width').value)),hPt=wPt*H/W;$('wv').textContent=$('width').value;
+  if(!pos.set){pos.x=view.ptW-wPt-mm2pt(12);pos.y=view.ptH-hPt-mm2pt(22);pos.set=true}
+  pos.x=Math.max(0,Math.min(pos.x,view.ptW-wPt));pos.y=Math.max(0,Math.min(pos.y,view.ptH-hPt));
+  const o=$('overlay');o.style.width=wPt*view.scale+'px';o.style.height=hPt*view.scale+'px';o.style.left=pos.x*view.scale+'px';o.style.top=pos.y*view.scale+'px';
+}
+$('width').oninput=placeOverlay;
+(()=>{let drag=null;const o=$('overlay');
+  o.addEventListener('pointerdown',e=>{drag={sx:e.clientX,sy:e.clientY,x:pos.x,y:pos.y};o.setPointerCapture(e.pointerId);e.preventDefault()});
+  o.addEventListener('pointermove',e=>{if(!drag)return;pos.x=drag.x+(e.clientX-drag.sx)/view.scale;pos.y=drag.y+(e.clientY-drag.sy)/view.scale;placeOverlay()});
+  o.addEventListener('pointerup',()=>drag=null);
+})();
+window.addEventListener('resize',()=>{if(cur.kind==='pdf')renderPage()});
+
+/* ---------- 出力 ---------- */
+$('btnExport').onclick=async()=>{
+  try{
+    $('btnExport').disabled=true;await redraw();
+    const png=Uint8Array.from(atob(stampURL.split(',')[1]),c=>c.charCodeAt(0));
+    let out,type;
+    if(cur.kind==='pdf'){out=await stampPdf(png);type='application/pdf'}
+    else{out=await stampXlsx(png);type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
+    const fn='提出_'+cur.name.replace(/^(受領|受取)[_＿]?/,'');
+    download(new Blob([out],{type}),fn);msg('exMsg',`「${fn}」を保存しました。/ Saved.`,'ok');
+  }catch(e){msg('exMsg','出力できませんでした: '+e.message,'warn')}
+  finally{$('btnExport').disabled=false}
+};
+async function stampPdf(png){
+  const doc=await PDFLib.PDFDocument.load(cur.bytes,{ignoreEncryption:true});
+  const page=doc.getPage(Number($('page').value)-1);const img=await doc.embedPng(png);
+  const rot=page.getRotation().angle%360;if(rot)throw new Error('回転したページには未対応です');
+  const cb=page.getCropBox();const wPt=mm2pt(Number($('width').value)),hPt=wPt*H/W;
+  page.drawImage(img,{x:cb.x+pos.x,y:cb.y+cb.height-pos.y-hPt,width:wPt,height:hPt});
+  return await doc.save();
+}
+function colRow(ref){const m=/^([A-Z]+)(\d+)$/i.exec(ref.trim());if(!m)throw new Error('貼付け位置は H37 のように入力してください');let c=0;for(const ch of m[1].toUpperCase())c=c*26+ch.charCodeAt(0)-64;return{c:c-1,r:Number(m[2])-1}}
+const relsPath=p=>p.replace(/([^/]+)$/,'_rels/$1.rels');
+function resolve(base,target){if(target.startsWith('/'))return target.slice(1);const parts=base.split('/');parts.pop();for(const t of target.split('/')){if(t==='..')parts.pop();else if(t!=='.')parts.push(t)}return parts.join('/')}
+async function listSheets(zip){
+  const wb=await zip.file('xl/workbook.xml').async('string');const rels=await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  const map={};for(const m of rels.matchAll(/<Relationship\b[^>]*>/g)){const id=/Id="([^"]+)"/.exec(m[0])[1],t=/Target="([^"]+)"/.exec(m[0])[1];map[id]=resolve('xl/workbook.xml',t)}
+  return[...wb.matchAll(/<sheet\b[^>]*>/g)].map(m=>({name:(/name="([^"]*)"/.exec(m[0])||[])[1].replace(/&amp;/g,'&'),path:map[/r:id="([^"]+)"/.exec(m[0])[1]]})).filter(s=>s.path&&zip.file(s.path));
+}
+function nextRid(xml){let n=0;for(const m of xml.matchAll(/Id="rId(\d+)"/g))n=Math.max(n,Number(m[1]));return'rId'+(n+1)}
+function freeName(zip,prefix,ext){let i=1;while(zip.file(`${prefix}${i}.${ext}`))i++;return`${prefix}${i}.${ext}`}
+const EMPTY_RELS='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+async function stampXlsx(png){
+  const zip=await JSZip.loadAsync(cur.bytes,{createFolders:false});const _f=zip.file.bind(zip);zip.file=(n,d,o)=>d===undefined?_f(n):_f(n,d,Object.assign({createFolders:false},o||{}));const sheet=cur.sheets[Number($('sheet').value)];
+  const {c,r}=colRow($('anchor').value);const wE=Math.round(Number($('xwidth').value)*36000),hE=Math.round(wE*H/W);
+  let ct=await zip.file('[Content_Types].xml').async('string');
+  const mediaPath=freeName(zip,'xl/media/paystamp','png');zip.file(mediaPath,png);
+  if(!/Extension="png"/i.test(ct))ct=ct.replace('<Default ','<Default Extension="png" ContentType="image/png"/><Default ');
+  const sRelsP=relsPath(sheet.path);let sRels=zip.file(sRelsP)?await zip.file(sRelsP).async('string'):EMPTY_RELS;
+  let sXml=await zip.file(sheet.path).async('string');
+  let drawingPath=null;
+  for(const m of sRels.matchAll(/<Relationship\b[^>]*>/g)){if(/\/drawing"/.test(m[0])){const id=/Id="([^"]+)"/.exec(m[0])[1];if(sXml.includes(`<drawing r:id="${id}"`)){drawingPath=resolve(sheet.path,/Target="([^"]+)"/.exec(m[0])[1]);break}}}
+  let dXml;
+  if(drawingPath){dXml=await zip.file(drawingPath).async('string')}
+  else{
+    drawingPath=freeName(zip,'xl/drawings/drawing','xml');
+    dXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"></xdr:wsDr>';
+    const rid=nextRid(sRels);sRels=sRels.replace('</Relationships>',`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/${drawingPath.split('/').pop()}"/></Relationships>`);
+    if(!/xmlns:r=/.test(sXml.slice(0,sXml.indexOf('>',sXml.indexOf('<worksheet')))))sXml=sXml.replace('<worksheet','<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"');
+    const after=/<(legacyDrawing|legacyDrawingHF|drawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b/.exec(sXml);
+    const tag=`<drawing r:id="${rid}"/>`;sXml=after?sXml.slice(0,after.index)+tag+sXml.slice(after.index):sXml.replace('</worksheet>',tag+'</worksheet>');
+    ct=ct.replace('</Types>',`<Override PartName="/${drawingPath}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);
+    zip.file(sRelsP,sRels);zip.file(sheet.path,sXml);
+  }
+  const dRelsP=relsPath(drawingPath);let dRels=zip.file(dRelsP)?await zip.file(dRelsP).async('string'):EMPTY_RELS;
+  const irid=nextRid(dRels);dRels=dRels.replace('</Relationships>',`<Relationship Id="${irid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaPath.split('/').pop()}"/></Relationships>`);
+  const rootTag=/<([A-Za-z0-9]+:)?wsDr\b[^>]*>/.exec(dXml);const xp=(rootTag&&rootTag[1])||'';
+  const nsDecl=rootTag[0];const aPfx=/xmlns:a=/.test(nsDecl)?'a':null;
+  let maxId=1;for(const m of dXml.matchAll(/cNvPr[^>]*\sid="(\d+)"/g))maxId=Math.max(maxId,Number(m[1]));
+  const A=aPfx?'a:':'a:';const aNs=aPfx?'':' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  const anchor=`<${xp}oneCellAnchor${aNs}><${xp}from><${xp}col>${c}</${xp}col><${xp}colOff>0</${xp}colOff><${xp}row>${r}</${xp}row><${xp}rowOff>0</${xp}rowOff></${xp}from><${xp}ext cx="${wE}" cy="${hE}"/><${xp}pic><${xp}nvPicPr><${xp}cNvPr id="${maxId+1}" name="支払スタンプ"/><${xp}cNvPicPr><${A}picLocks noChangeAspect="1"/></${xp}cNvPicPr></${xp}nvPicPr><${xp}blipFill><${A}blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${irid}"/><${A}stretch><${A}fillRect/></${A}stretch></${xp}blipFill><${xp}spPr><${A}xfrm><${A}off x="0" y="0"/><${A}ext cx="${wE}" cy="${hE}"/></${A}xfrm><${A}prstGeom prst="rect"><${A}avLst/></${A}prstGeom></${xp}spPr></${xp}pic><${xp}clientData/></${xp}oneCellAnchor>`;
+  dXml=dXml.replace(new RegExp(`</${xp}wsDr>\\s*$`),anchor+`</${xp}wsDr>`);
+  zip.file(drawingPath,dXml);zip.file(dRelsP,dRels);zip.file('[Content_Types].xml',ct);
+  return await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
+}
+
+/* ---------- 共通 ---------- */
+function msg(id,t,k){const e=$(id);e.textContent=t;e.className='msg '+(k||'')}
+function download(blob,fn){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+
+(async()=>{await loadHanko();refreshVendors(0);$('month').value=ymPrev();applyVendor();
+  if(!settings.hanko)msg('fileInfo','はじめに「設定」から印影画像と支払先を登録してください（設定ファイルの読み込みでも可）。','warn');})();
+</script>
+</body>
+</html>
